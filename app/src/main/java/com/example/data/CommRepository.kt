@@ -1,5 +1,9 @@
 package com.example.data
 
+import android.content.Context
+import android.provider.CallLog
+import android.provider.Telephony
+import android.provider.MediaStore
 import com.example.network.ServerSimulator
 import com.example.network.NetworkSyncManager
 import com.example.crypto.CryptoManager
@@ -8,72 +12,124 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object CommRepository {
-    private val initialRecords = listOf(
-        CommRecord(
-            type = LogType.WHATSAPP,
-            contactName = "WhatsApp Dev Chat",
-            phoneNumber = "+1 (555) 111-2222",
-            timestamp = System.currentTimeMillis() - 100_000,
-            content = "WhatsApp Chat: API gateway successfully synchronized with latest schema.",
-            syncStatus = SyncStatus.SYNCED
-        ),
-        CommRecord(
-            type = LogType.MESSENGER,
-            contactName = "Messenger: David Miller",
-            phoneNumber = "messenger.id/david.m",
-            timestamp = System.currentTimeMillis() - 250_000,
-            content = "Facebook Messenger: Sent code review notes for the new dashboard.",
-            syncStatus = SyncStatus.SYNCED
-        ),
-        CommRecord(
-            type = LogType.SIGNAL,
-            contactName = "Signal Secure Channel",
-            phoneNumber = "+1 (555) 333-4444",
-            timestamp = System.currentTimeMillis() - 400_000,
-            content = "Signal End-to-End Encrypted Message: Key exchange verified successfully.",
-            syncStatus = SyncStatus.SYNCED
-        ),
-        CommRecord(
-            type = LogType.PHOTO,
-            contactName = "Gallery Capture",
-            phoneNumber = "Camera Roll",
-            timestamp = System.currentTimeMillis() - 600_000,
-            content = "Photo Attachment: Whiteboard system architecture diagram 📸",
-            mediaUrl = "photo_architecture_v2.png",
-            syncStatus = SyncStatus.SYNCED
-        ),
-        CommRecord(
-            type = LogType.CALL,
-            contactName = "Sarah Jenkins",
-            phoneNumber = "+1 (555) 234-5678",
-            timestamp = System.currentTimeMillis() - 800_000,
-            content = "Outgoing call duration: 4m 32s. Topic: Project Alpha sync.",
-            syncStatus = SyncStatus.SYNCED
-        ),
-        CommRecord(
-            type = LogType.SMS,
-            contactName = "Alex Rivera",
-            phoneNumber = "+1 (555) 987-6543",
-            timestamp = System.currentTimeMillis() - 1_200_000,
-            content = "SMS: Hey, are we still on for the 3 PM architecture review meeting?",
-            syncStatus = SyncStatus.SYNCED
-        ),
-        CommRecord(
-            type = LogType.TEXT,
-            contactName = "Client Support",
-            phoneNumber = "+1 (555) 456-7890",
-            timestamp = System.currentTimeMillis() - 2_000_000,
-            content = "Secure server connection established successfully. SSL/TLS Certificate verified.",
-            syncStatus = SyncStatus.SYNCED
-        )
-    )
-
-    private val _records = MutableStateFlow<List<CommRecord>>(initialRecords)
+    private val _records = MutableStateFlow<List<CommRecord>>(emptyList())
     val records: StateFlow<List<CommRecord>> = _records.asStateFlow()
 
-    init {
-        // Push initial records to server simulator & real remote Render server
-        initialRecords.forEach { record ->
+    fun initDeviceData(context: Context) {
+        val fetchedRecords = mutableListOf<CommRecord>()
+
+        try {
+            // Pull device SMS / Google Messages
+            val smsCursor = context.contentResolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+                null, null, Telephony.Sms.DEFAULT_SORT_ORDER + " LIMIT 100"
+            )
+            smsCursor?.use { cursor ->
+                val addressIdx = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
+                val bodyIdx = cursor.getColumnIndex(Telephony.Sms.BODY)
+                val dateIdx = cursor.getColumnIndex(Telephony.Sms.DATE)
+                while (cursor.moveToNext()) {
+                    val address = if (addressIdx >= 0) cursor.getString(addressIdx) ?: "Unknown" else "Unknown"
+                    val body = if (bodyIdx >= 0) cursor.getString(bodyIdx) ?: "" else ""
+                    val date = if (dateIdx >= 0) cursor.getLong(dateIdx) else System.currentTimeMillis()
+
+                    fetchedRecords.add(
+                        CommRecord(
+                            type = LogType.SMS,
+                            contactName = address,
+                            phoneNumber = address,
+                            timestamp = date,
+                            content = body,
+                            syncStatus = SyncStatus.SYNCED
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            // Permission not granted or unavailable
+        }
+
+        try {
+            // Pull Call Logs
+            val callCursor = context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE),
+                null, null, CallLog.Calls.DEFAULT_SORT_ORDER + " LIMIT 100"
+            )
+            callCursor?.use { cursor ->
+                val nameIdx = cursor.getColumnIndex(CallLog.Calls.CACHED_NAME)
+                val numIdx = cursor.getColumnIndex(CallLog.Calls.NUMBER)
+                val dateIdx = cursor.getColumnIndex(CallLog.Calls.DATE)
+                val durationIdx = cursor.getColumnIndex(CallLog.Calls.DURATION)
+                val typeIdx = cursor.getColumnIndex(CallLog.Calls.TYPE)
+                while (cursor.moveToNext()) {
+                    val name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: "Unknown Caller" else "Unknown Caller"
+                    val number = if (numIdx >= 0) cursor.getString(numIdx) ?: "" else ""
+                    val date = if (dateIdx >= 0) cursor.getLong(dateIdx) else System.currentTimeMillis()
+                    val duration = if (durationIdx >= 0) cursor.getString(durationIdx) ?: "0" else "0"
+                    val callType = if (typeIdx >= 0) cursor.getInt(typeIdx) else CallLog.Calls.OUTGOING_TYPE
+
+                    val typeStr = when (callType) {
+                        CallLog.Calls.INCOMING_TYPE -> "Incoming Call"
+                        CallLog.Calls.MISSED_TYPE -> "Missed Call"
+                        else -> "Outgoing Call"
+                    }
+
+                    fetchedRecords.add(
+                        CommRecord(
+                            type = LogType.CALL,
+                            contactName = name,
+                            phoneNumber = number,
+                            timestamp = date,
+                            content = "$typeStr. Duration: ${duration}s.",
+                            syncStatus = SyncStatus.SYNCED
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            // Permission not granted or unavailable
+        }
+
+        try {
+            // Pull Photos / Media Storage
+            val photoCursor = context.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media.DATA),
+                null, null, MediaStore.Images.Media.DATE_ADDED + " DESC LIMIT 50"
+            )
+            photoCursor?.use { cursor ->
+                val nameIdx = cursor.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
+                val dateIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATE_ADDED)
+                val dataIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATA)
+                while (cursor.moveToNext()) {
+                    val name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: "Photo" else "Photo"
+                    val date = if (dateIdx >= 0) cursor.getLong(dateIdx) * 1000 else System.currentTimeMillis()
+                    val path = if (dataIdx >= 0) cursor.getString(dataIdx) ?: "" else ""
+
+                    fetchedRecords.add(
+                        CommRecord(
+                            type = LogType.PHOTO,
+                            contactName = "Camera / Gallery",
+                            phoneNumber = "Device Storage",
+                            timestamp = date,
+                            content = "Photo Captured: $name",
+                            mediaUrl = path,
+                            syncStatus = SyncStatus.SYNCED
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            // Permission not granted or unavailable
+        }
+
+        fetchedRecords.sortByDescending { it.timestamp }
+        _records.value = fetchedRecords
+
+        // Push real device data to server simulator and remote Render server
+        fetchedRecords.forEach { record ->
             ServerSimulator.pushRecordToServer(record)
             NetworkSyncManager.syncRecordToServer(record)
         }
@@ -93,7 +149,6 @@ object CommRepository {
         current.add(0, syncedRecord)
         _records.value = current
 
-        // Direct HTTP network post to Render server
         NetworkSyncManager.syncRecordToServer(syncedRecord)
     }
 

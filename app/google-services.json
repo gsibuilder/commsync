@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "712123441677",
+    "project_id": "commsync-c00d8",
+    "storage_bucket": "commsync-c00d8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:712123441677:android:b8407c9c65468b111f2b44",
+        "android_client_info": {
+          "package_name": "com.aistudio.commsync.kxmpzq"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBtTTMnIzr0e7cRL9qWGUYiYNao3vfbeIY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
