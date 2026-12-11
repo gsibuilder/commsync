@@ -17,9 +17,10 @@ class CommNotificationListenerService : NotificationListenerService() {
         sbn ?: return
 
         val packageName = sbn.packageName ?: return
-        val extras = sbn.notification?.extras ?: return
+        val extras = sbn.notification
+            ?.extras ?: return
 
-        val title = extras.getCharSequence("android.title")?.toString() ?: "Unknown Contact"
+        val title: String = extras.getCharSequence("android.title")?.toString() ?: "Unknown Contact"
         val text = extras.getCharSequence("android.text")?.toString() ?: return
 
         val logType = when {
