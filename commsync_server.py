@@ -1,20 +1,15 @@
 """
 CommSync Backend Server (Python FastAPI)
 Receives, decrypts, and displays synced communication logs, messages, WhatsApp, Signal, Messenger, and photos.
-To run:
-  pip install fastapi uvicorn cryptography
-  uvicorn commsync_server:app --host 0.0.0.0 --port 8000 --reload
 """
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from typing import List, Optional
 import time
-import base64
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-app = FastAPI(title="CommSync Backend Server", version="1.0.0")
+app = FastAPI(title="CommSync Backend Server", version="1.1.0")
 
 # In-memory storage for synced packets
 stored_packets: List[dict] = []
@@ -44,7 +39,7 @@ async def receive_sync_packet(packet: SyncPacketModel):
         packet_data["receivedAt"] = int(time.time() * 1000)
 
     stored_packets.insert(0, packet_data)
-    if len(stored_packets) > 200:
+    if len(stored_packets) > 500:
         stored_packets.pop()
 
     # Broadcast to active WebSockets
@@ -63,6 +58,11 @@ async def get_packets():
 @app.delete("/api/packets")
 async def clear_packets():
     stored_packets.clear()
+    for ws in active_websockets:
+        try:
+            await ws.send_json({"type": "CLEAR"})
+        except Exception:
+            pass
     return {"status": "SUCCESS", "message": "All server packets cleared."}
 
 @app.websocket("/v1/ws")
@@ -70,11 +70,9 @@ async def websocket_endpoint(websocket: WebSocket):
     await websocket.accept()
     active_websockets.append(websocket)
     try:
-        # Send existing packets on connect
         await websocket.send_json({"type": "INIT", "packets": stored_packets})
         while True:
             data = await websocket.receive_text()
-            # Keep-alive echo
             await websocket.send_text(f"ACK: {data}")
     except WebSocketDisconnect:
         active_websockets.remove(websocket)
@@ -86,32 +84,74 @@ async def admin_dashboard():
     <html>
     <head>
         <title>CommSync Secure Server Dashboard</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
-            h1 { color: #38bdf8; display: flex; align-items: center; gap: 10px; }
-            .stats { display: flex; gap: 16px; margin-bottom: 24px; }
-            .card { background: #1e293b; border-radius: 12px; padding: 16px; flex: 1; border: 1px solid #334155; }
-            .card h3 { margin: 0 0 8px 0; color: #94a3b8; font-size: 14px; }
-            .card .value { font-size: 24px; font-weight: bold; color: #f1f5f9; }
-            table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 12px; overflow: hidden; border: 1px solid #334155; }
-            th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #334155; }
-            th { background: #334155; color: #e2e8f0; font-size: 13px; text-transform: uppercase; }
-            tr:hover { background: #262f45; }
-            .badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; background: #0284c7; color: white; }
-            .badge-whatsapp { background: #10b981; }
-            .badge-messenger { background: #6366f1; }
-            .badge-signal { background: #0ea5e9; }
-            .badge-photo { background: #f59e0b; }
-            .mono { font-family: monospace; font-size: 12px; color: #cbd5e1; }
+            :root {
+                --bg-color: #0b0f19;
+                --card-bg: #111827;
+                --border-color: #1f2937;
+                --text-primary: #f3f4f6;
+                --text-secondary: #9ca3af;
+                --accent-blue: #38bdf8;
+                --accent-green: #10b981;
+                --accent-indigo: #6366f1;
+                --accent-cyan: #0ea5e9;
+                --accent-amber: #f59e0b;
+                --accent-rose: #f43f5e;
+            }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg-color); color: var(--text-primary); margin: 0; padding: 20px; }
+            header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+            h1 { color: var(--accent-blue); margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+            .header-actions { display: flex; gap: 10px; align-items: center; }
+            .btn { background: #1f2937; color: var(--text-primary); border: 1px solid #374151; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; transition: background 0.2s; }
+            .btn:hover { background: #374151; }
+            .btn-danger { background: #7f1d1d; border-color: #991b1b; color: #fca5a5; }
+            .btn-danger:hover { background: #991b1b; }
+
+            .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+            .card { background: var(--card-bg); border-radius: 12px; padding: 16px; border: 1px solid var(--border-color); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+            .card h3 { margin: 0 0 6px 0; color: var(--text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+            .card .value { font-size: 24px; font-weight: bold; color: var(--text-primary); }
+
+            .controls { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+            .search-input { flex: 1; min-width: 240px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); padding: 10px 14px; border-radius: 8px; font-size: 14px; outline: none; }
+            .search-input:focus { border-color: var(--accent-blue); }
+            .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+            .tab { background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-secondary); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; white-space: nowrap; }
+            .tab.active { background: var(--accent-blue); color: #0b0f19; border-color: var(--accent-blue); }
+
+            .feed { display: flex; flex-direction: column; gap: 12px; }
+            .packet-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; transition: border-color 0.2s; }
+            .packet-card:hover { border-color: #374151; }
+            .packet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
+            .packet-meta { display: flex; gap: 8px; align-items: center; }
+            .badge { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+            .badge-whatsapp { background: #064e3b; color: #34d399; border: 1px solid #059669; }
+            .badge-messenger { background: #312e81; color: #818cf8; border: 1px solid #4f46e5; }
+            .badge-signal { background: #0c4a6e; color: #38bdf8; border: 1px solid #0284c7; }
+            .badge-photo { background: #78350f; color: #fbbf24; border: 1px solid #d97706; }
+            .badge-sms { background: #1f2937; color: #d1d5db; border: 1px solid #4b5563; }
+            .badge-call { background: #831843; color: #f472b6; border: 1px solid #db2777; }
+            .badge-text { background: #2e1065; color: #c084fc; border: 1px solid #7c3aed; }
+
+            .preview-text { font-size: 15px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
+            .crypto-box { background: #090d16; border: 1px solid #1a2234; border-radius: 8px; padding: 10px; font-family: monospace; font-size: 11px; color: var(--text-secondary); margin-top: 8px; overflow-x: auto; }
+            .mono { font-family: monospace; font-size: 12px; color: var(--text-secondary); }
+            .empty-state { text-align: center; padding: 48px; color: var(--text-secondary); background: var(--card-bg); border-radius: 12px; border: 1px solid var(--border-color); }
         </style>
     </head>
     <body>
-        <h1>🔒 CommSync Secure Server Dashboard</h1>
-        <p>Centralized backend archiving all synced messages, photos, WhatsApp, Messenger, and Signal payloads.</p>
+        <header>
+            <h1>🔒 CommSync Secure Server Dashboard</h1>
+            <div class="header-actions">
+                <button class="btn" onclick="fetchPackets()">🔄 Refresh</button>
+                <button class="btn btn-danger" onclick="clearPackets()">🗑️ Clear All</button>
+            </div>
+        </header>
 
         <div class="stats">
             <div class="card">
-                <h3>Total Synced Packets</h3>
+                <h3>Total Synced Payloads</h3>
                 <div class="value" id="packetCount">0</div>
             </div>
             <div class="card">
@@ -119,77 +159,137 @@ async def admin_dashboard():
                 <div class="value">AES-256 GCM</div>
             </div>
             <div class="card">
-                <h3>WebSocket Status</h3>
-                <div class="value" id="wsStatus" style="color: #4ade80;">Active</div>
+                <h3>WebSocket Connection</h3>
+                <div class="value" id="wsStatus" style="color: var(--accent-green);">Live Active</div>
             </div>
         </div>
 
-        <h2>Incoming Packet Feed</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th>Packet ID</th>
-                    <th>Timestamp</th>
-                    <th>Source Device</th>
-                    <th>Decrypted Content Preview</th>
-                    <th>Ciphertext (AES-256)</th>
-                </tr>
-            </thead>
-            <tbody id="packetTable">
-                <tr><td colspan="5" style="text-align: center; color: #94a3b8;">Connecting to live stream...</td></tr>
-            </tbody>
-        </table>
+        <div class="controls">
+            <input type="text" id="searchInput" class="search-input" placeholder="Search by contact, content, or device..." oninput="filterPackets()" />
+        </div>
+
+        <div class="tabs" style="margin-bottom: 16px;">
+            <div class="tab active" onclick="setTab('ALL', this)">All Feeds</div>
+            <div class="tab" onclick="setTab('WHATSAPP', this)">WhatsApp</div>
+            <div class="tab" onclick="setTab('MESSENGER', this)">Messenger</div>
+            <div class="tab" onclick="setTab('SIGNAL', this)">Signal</div>
+            <div class="tab" onclick="setTab('PHOTO', this)">Photos</div>
+            <div class="tab" onclick="setTab('SMS', this)">SMS</div>
+            <div class="tab" onclick="setTab('CALL', this)">Calls</div>
+            <div class="tab" onclick="setTab('TEXT', this)">Texts</div>
+        </div>
+
+        <div class="feed" id="packetFeed">
+            <div class="empty-state">Waiting for incoming client synchronization packets...</div>
+        </div>
 
         <script>
+            let allPackets = [];
+            let currentTab = 'ALL';
+
             async function fetchPackets() {
                 try {
                     const res = await fetch('/api/packets');
                     const data = await res.json();
+                    allPackets = data.packets;
                     document.getElementById('packetCount').innerText = data.total;
-                    renderTable(data.packets);
+                    renderFeed();
                 } catch (e) {
                     console.error(e);
                 }
             }
 
-            function renderTable(packets) {
-                const tbody = document.getElementById('packetTable');
-                if (packets.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #94a3b8;">No packets received yet.</td></tr>';
-                    return;
+            async function clearPackets() {
+                if (!confirm("Are you sure you want to clear all archived server packets?")) return;
+                try {
+                    await fetch('/api/packets', { method: 'DELETE' });
+                    allPackets = [];
+                    document.getElementById('packetCount').innerText = 0;
+                    renderFeed();
+                } catch (e) {
+                    console.error(e);
                 }
-                tbody.innerHTML = packets.map(p => `
-                    <tr>
-                        <td class="mono"><b>${p.packetId.substring(0, 10)}...</b></td>
-                        <td>${new Date(p.receivedAt).toLocaleTimeString()}</td>
-                        <td>${p.sourceDevice}</td>
-                        <td><b>${p.decryptedPreview}</b></td>
-                        <td class="mono" style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${p.encryptedPayload.cipherText}">${p.encryptedPayload.cipherText}</td>
-                    </tr>
-                `).join('');
             }
 
-            // WebSocket connection for real-time updates
+            function setTab(tab, el) {
+                currentTab = tab;
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                el.classList.add('active');
+                renderFeed();
+            }
+
+            function renderFeed() {
+                const feed = document.getElementById('packetFeed');
+                const searchQuery = document.getElementById('searchInput').value.toLowerCase();
+
+                const filtered = allPackets.filter(p => {
+                    const preview = (p.decryptedPreview || '').toLowerCase();
+                    const source = (p.sourceDevice || '').toLowerCase();
+                    const cipher = (p.encryptedPayload?.cipherText || '').toLowerCase();
+                    const matchesSearch = preview.includes(searchQuery) || source.includes(searchQuery) || cipher.includes(searchQuery);
+
+                    if (currentTab === 'ALL') return matchesSearch;
+                    return preview.includes(`[${currentTab}]`) && matchesSearch;
+                });
+
+                if (filtered.length === 0) {
+                    feed.innerHTML = '<div class="empty-state">No matching communication logs or media packets found.</div>';
+                    return;
+                }
+
+                feed.innerHTML = filtered.map(p => {
+                    const typeMatch = (p.decryptedPreview || '').match(/\\[(.*?)\\]/);
+                    const type = typeMatch ? typeMatch[1] : 'LOG';
+                    const badgeClass = `badge badge-${type.toLowerCase()}`;
+                    const timeStr = new Date(p.receivedAt).toLocaleString();
+
+                    return `
+                        <div class="packet-card">
+                            <div class="packet-header">
+                                <div class="packet-meta">
+                                    <span class="${badgeClass}">${type}</span>
+                                    <span class="mono">ID: ${p.packetId.substring(0, 10)}...</span>
+                                </div>
+                                <span class="mono">${timeStr} | Source: ${p.sourceDevice}</span>
+                            </div>
+                            <div class="preview-text">${p.decryptedPreview}</div>
+                            <div class="crypto-box">
+                                <div style="color: var(--accent-blue); margin-bottom: 2px;">AES-256 GCM CIPHERTEXT:</div>
+                                <div style="word-break: break-all;">${p.encryptedPayload.cipherText}</div>
+                                <div style="color: var(--text-secondary); margin-top: 4px;">IV: ${p.encryptedPayload.initializationVector}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // WebSocket connection for real-time live updates
             const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
             const ws = new WebSocket(`${wsProtocol}//${window.location.host}/v1/ws`);
 
             ws.onmessage = (event) => {
                 const data = JSON.parse(event.data);
                 if (data.type === 'INIT') {
-                    renderTable(data.packets);
-                    document.getElementById('packetCount').innerText = data.packets.length;
+                    allPackets = data.packets;
+                    document.getElementById('packetCount').innerText = allPackets.length;
+                    renderFeed();
+                } else if (data.type === 'CLEAR') {
+                    allPackets = [];
+                    document.getElementById('packetCount').innerText = 0;
+                    renderFeed();
                 } else {
-                    fetchPackets();
+                    allPackets.unshift(data);
+                    document.getElementById('packetCount').innerText = allPackets.length;
+                    renderFeed();
                 }
             };
 
             ws.onclose = () => {
                 document.getElementById('wsStatus').innerText = 'Disconnected';
-                document.getElementById('wsStatus').style.color = '#ef4444';
+                document.getElementById('wsStatus').style.color = 'var(--accent-rose)';
             };
 
             fetchPackets();
-            setInterval(fetchPackets, 5000);
         </script>
     </body>
     </html>

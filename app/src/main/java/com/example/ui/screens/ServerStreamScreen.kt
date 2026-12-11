@@ -37,7 +37,7 @@ fun ServerStreamScreen(
                     Column {
                         Text("Remote Server Live Stream", fontWeight = FontWeight.Bold)
                         Text(
-                            text = "wss://stream.commsync.cloud/v1/ws",
+                            text = "wss://commsync-gdr6.onrender.com/v1/ws",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

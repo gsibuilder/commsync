@@ -33,7 +33,7 @@ data class EncryptedPayload(
 )
 
 data class ServerConfig(
-    val serverUrl: String = "wss://stream.commsync.cloud/v1/ws",
+    val serverUrl: String = "wss://commsync-gdr6.onrender.com/v1/ws",
     val pollingIntervalSeconds: Long = 5,
     val useWebSocket: Boolean = true,
     val isEncryptionEnabled: Boolean = true

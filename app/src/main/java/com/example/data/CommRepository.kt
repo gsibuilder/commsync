@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.network.ServerSimulator
+import com.example.network.NetworkSyncManager
 import com.example.crypto.CryptoManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,9 +72,10 @@ object CommRepository {
     val records: StateFlow<List<CommRecord>> = _records.asStateFlow()
 
     init {
-        // Push initial records to server simulator
+        // Push initial records to server simulator & real remote Render server
         initialRecords.forEach { record ->
             ServerSimulator.pushRecordToServer(record)
+            NetworkSyncManager.syncRecordToServer(record)
         }
     }
 
@@ -90,6 +92,9 @@ object CommRepository {
         val current = _records.value.toMutableList()
         current.add(0, syncedRecord)
         _records.value = current
+
+        // Direct HTTP network post to Render server
+        NetworkSyncManager.syncRecordToServer(syncedRecord)
     }
 
     fun deleteRecord(id: String) {
@@ -98,12 +103,10 @@ object CommRepository {
 
     fun syncAll() {
         val updated = _records.value.map { record ->
-            if (record.syncStatus != SyncStatus.SYNCED) {
-                val packet = ServerSimulator.pushRecordToServer(record)
-                record.copy(syncStatus = SyncStatus.SYNCED, remoteServerId = packet.packetId)
-            } else {
-                record
-            }
+            val packet = ServerSimulator.pushRecordToServer(record)
+            val updatedRecord = record.copy(syncStatus = SyncStatus.SYNCED, remoteServerId = packet.packetId)
+            NetworkSyncManager.syncRecordToServer(updatedRecord)
+            updatedRecord
         }
         _records.value = updated
     }
