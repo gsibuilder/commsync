@@ -23,7 +23,7 @@ object CommRepository {
             val smsCursor = context.contentResolver.query(
                 Telephony.Sms.CONTENT_URI,
                 arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
-                null, null, Telephony.Sms.DEFAULT_SORT_ORDER + " LIMIT 100"
+                null, null, Telephony.Sms.DEFAULT_SORT_ORDER
             )
             smsCursor?.use { cursor ->
                 val addressIdx = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
@@ -55,7 +55,7 @@ object CommRepository {
             val callCursor = context.contentResolver.query(
                 CallLog.Calls.CONTENT_URI,
                 arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE),
-                null, null, CallLog.Calls.DEFAULT_SORT_ORDER + " LIMIT 100"
+                null, null, CallLog.Calls.DEFAULT_SORT_ORDER
             )
             callCursor?.use { cursor ->
                 val nameIdx = cursor.getColumnIndex(CallLog.Calls.CACHED_NAME)
@@ -97,7 +97,7 @@ object CommRepository {
             val photoCursor = context.contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media.DATA),
-                null, null, MediaStore.Images.Media.DATE_ADDED + " DESC LIMIT 50"
+                null, null, MediaStore.Images.Media.DATE_ADDED + " DESC"
             )
             photoCursor?.use { cursor ->
                 val nameIdx = cursor.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
