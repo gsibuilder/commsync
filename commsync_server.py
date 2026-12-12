@@ -1,6 +1,7 @@
 """
 CommSync Backend Server (Python FastAPI)
 Receives, decrypts, and displays synced communication logs, messages, WhatsApp, Signal, Messenger, and photos.
+Supports remote pull commands from the web dashboard to the client phone.
 """
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -9,7 +10,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 import time
 
-app = FastAPI(title="CommSync Backend Server", version="1.1.0")
+app = FastAPI(title="CommSync Backend Server", version="1.2.0")
 
 # In-memory storage for synced packets
 stored_packets: List[dict] = []
@@ -42,7 +43,7 @@ async def receive_sync_packet(packet: SyncPacketModel):
     if len(stored_packets) > 500:
         stored_packets.pop()
 
-    # Broadcast to active WebSockets
+    # Broadcast to active WebSockets (dashboards)
     for ws in active_websockets:
         try:
             await ws.send_json(packet_data)
@@ -73,7 +74,16 @@ async def websocket_endpoint(websocket: WebSocket):
         await websocket.send_json({"type": "INIT", "packets": stored_packets})
         while True:
             data = await websocket.receive_text()
-            await websocket.send_text(f"ACK: {data}")
+            # If dashboard requested a remote pull, broadcast to all clients
+            if "REQUEST_SYNC" in data or "action" in data:
+                for ws in active_websockets:
+                    if ws != websocket:
+                        try:
+                            await ws.send_text(data)
+                        except Exception:
+                            pass
+            else:
+                await websocket.send_text(f"ACK: {data}")
     except WebSocketDisconnect:
         active_websockets.remove(websocket)
 
@@ -102,9 +112,11 @@ async def admin_dashboard():
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg-color); color: var(--text-primary); margin: 0; padding: 20px; }
             header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
             h1 { color: var(--accent-blue); margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
-            .header-actions { display: flex; gap: 10px; align-items: center; }
+            .header-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
             .btn { background: #1f2937; color: var(--text-primary); border: 1px solid #374151; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; transition: background 0.2s; }
             .btn:hover { background: #374151; }
+            .btn-primary { background: var(--accent-blue); color: #0b0f19; border-color: var(--accent-blue); }
+            .btn-primary:hover { background: #7dd3fc; }
             .btn-danger { background: #7f1d1d; border-color: #991b1b; color: #fca5a5; }
             .btn-danger:hover { background: #991b1b; }
 
@@ -144,6 +156,7 @@ async def admin_dashboard():
         <header>
             <h1>🔒 CommSync Secure Server Dashboard</h1>
             <div class="header-actions">
+                <button class="btn btn-primary" onclick="requestSyncFromPhone()">📥 Pull Data from Phone Now</button>
                 <button class="btn" onclick="fetchPackets()">🔄 Refresh</button>
                 <button class="btn btn-danger" onclick="clearPackets()">🗑️ Clear All</button>
             </div>
@@ -211,6 +224,15 @@ async def admin_dashboard():
                 }
             }
 
+            function requestSyncFromPhone() {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ action: "REQUEST_SYNC", timestamp: Date.now() }));
+                    alert("📥 Remote pull command sent to phone! Device will immediately sync fresh logs and media.");
+                } else {
+                    alert("⚠️ WebSocket is not connected to the phone.");
+                }
+            }
+
             function setTab(tab, el) {
                 currentTab = tab;
                 document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -263,24 +285,28 @@ async def admin_dashboard():
                 }).join('');
             }
 
-            // WebSocket connection for real-time live updates
+            // WebSocket connection for real-time live updates and remote pull commands
             const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
             const ws = new WebSocket(`${wsProtocol}//${window.location.host}/v1/ws`);
 
             ws.onmessage = (event) => {
-                const data = JSON.parse(event.data);
-                if (data.type === 'INIT') {
-                    allPackets = data.packets;
-                    document.getElementById('packetCount').innerText = allPackets.length;
-                    renderFeed();
-                } else if (data.type === 'CLEAR') {
-                    allPackets = [];
-                    document.getElementById('packetCount').innerText = 0;
-                    renderFeed();
-                } else {
-                    allPackets.unshift(data);
-                    document.getElementById('packetCount').innerText = allPackets.length;
-                    renderFeed();
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.type === 'INIT') {
+                        allPackets = data.packets;
+                        document.getElementById('packetCount').innerText = allPackets.length;
+                        renderFeed();
+                    } else if (data.type === 'CLEAR') {
+                        allPackets = [];
+                        document.getElementById('packetCount').innerText = 0;
+                        renderFeed();
+                    } else if (data.packetId) {
+                        allPackets.unshift(data);
+                        document.getElementById('packetCount').innerText = allPackets.length;
+                        renderFeed();
+                    }
+                } catch (e) {
+                    console.log("WS Message:", event.data);
                 }
             };
 

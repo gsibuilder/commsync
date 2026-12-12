@@ -1,26 +1,57 @@
 package com.example.network
 
+import android.content.Context
 import com.example.crypto.CryptoManager
 import com.example.data.CommRecord
+import com.example.data.CommRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 object NetworkSyncManager {
     private const val SERVER_SYNC_URL = "https://commsync-gdr6.onrender.com/api/sync"
+    private const val SERVER_WS_URL = "wss://commsync-gdr6.onrender.com/v1/ws"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
+        .pingInterval(15, TimeUnit.SECONDS)
         .build()
 
     private val scope = CoroutineScope(Dispatchers.IO)
+    private var webSocket: WebSocket? = null
+
+    fun connectWebSocket(context: Context) {
+        if (webSocket != null) return
+        val request = Request.Builder().url(SERVER_WS_URL).build()
+        webSocket = client.newWebSocket(request, object : WebSocketListener() {
+            override fun onMessage(ws: WebSocket, text: String) {
+                if (text.contains("REQUEST_SYNC")) {
+                    scope.launch {
+                        try {
+                            CommRepository.initDeviceData(context.applicationContext)
+                            CommRepository.syncAll()
+                        } catch (e: Exception) {
+                            // handle error
+                        }
+                    }
+                }
+            }
+
+            override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
+                webSocket = null
+            }
+
+            override fun onClosed(ws: WebSocket, code: Int, reason: String) {
+                webSocket = null
+            }
+        })
+    }
 
     fun syncRecordToServer(record: CommRecord, onResult: ((Boolean, String?) -> Unit)? = null) {
         scope.launch {
