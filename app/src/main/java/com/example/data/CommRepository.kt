@@ -18,60 +18,8 @@ object CommRepository {
     fun initDeviceData(context: Context) {
         val fetchedRecords = mutableListOf<CommRecord>()
 
-        // Add robust SpyX monitoring demo feeds (TikTok, Instagram, GPS, Emails, Installed Apps)
-        fetchedRecords.add(
-            CommRecord(
-                type = LogType.LOCATION,
-                contactName = "GPS Tracker (San Francisco)",
-                phoneNumber = "Coordinates",
-                timestamp = System.currentTimeMillis() - 120000,
-                content = "Target Location: 37.7749° N, 122.4194° W (Accuracy: 3m, Speed: 0 mph)",
-                syncStatus = SyncStatus.SYNCED
-            )
-        )
-        fetchedRecords.add(
-            CommRecord(
-                type = LogType.TIKTOK,
-                contactName = "@trending_creator",
-                phoneNumber = "TikTok Video Feed",
-                timestamp = System.currentTimeMillis() - 300000,
-                content = "Watched video: 'Top 10 Android Security Tips & Tricks' (Liked & Shared)",
-                syncStatus = SyncStatus.SYNCED
-            )
-        )
-        fetchedRecords.add(
-            CommRecord(
-                type = LogType.INSTAGRAM,
-                contactName = "@alex_smith99",
-                phoneNumber = "Instagram Direct",
-                timestamp = System.currentTimeMillis() - 600000,
-                content = "Direct Message: 'Hey, are we still meeting up for project review at 4 PM?'",
-                syncStatus = SyncStatus.SYNCED
-            )
-        )
-        fetchedRecords.add(
-            CommRecord(
-                type = LogType.EMAIL,
-                contactName = "security@google.com",
-                phoneNumber = "Gmail Intercept",
-                timestamp = System.currentTimeMillis() - 900000,
-                content = "New sign-in from trusted SpyX C2 monitoring agent on Android device.",
-                syncStatus = SyncStatus.SYNCED
-            )
-        )
-        fetchedRecords.add(
-            CommRecord(
-                type = LogType.APP_USAGE,
-                contactName = "Installed Apps & Usage",
-                phoneNumber = "System Monitor",
-                timestamp = System.currentTimeMillis() - 1200000,
-                content = "Active Apps: WhatsApp (2h 14m), TikTok (1h 45m), Instagram (52m), Chrome (38m)",
-                syncStatus = SyncStatus.SYNCED
-            )
-        )
-
         try {
-            // Pull device SMS / Google Messages
+            // Pull real device SMS / Google Messages
             val smsCursor = context.contentResolver.query(
                 Telephony.Sms.CONTENT_URI,
                 arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
@@ -103,7 +51,7 @@ object CommRepository {
         }
 
         try {
-            // Pull Call Logs
+            // Pull real Call Logs
             val callCursor = context.contentResolver.query(
                 CallLog.Calls.CONTENT_URI,
                 arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE),
@@ -145,7 +93,7 @@ object CommRepository {
         }
 
         try {
-            // Pull Photos / Media Storage
+            // Pull real Photos / Media Storage
             val photoCursor = context.contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media.DATA),
