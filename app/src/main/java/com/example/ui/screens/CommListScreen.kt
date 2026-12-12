@@ -27,17 +27,21 @@ fun CommListScreen(
     var selectedTab by remember { mutableStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
 
-    val tabs = listOf("All", "WhatsApp", "Messenger", "Signal", "Photos", "SMS", "Calls", "Texts")
+    val tabs = listOf("All", "TikTok", "Instagram", "WhatsApp", "GPS/Loc", "Email", "Apps", "Signal", "Photos", "SMS", "Calls", "Texts")
 
     val filteredRecords = records.filter { record ->
         val matchesTab = when (selectedTab) {
-            1 -> record.type == LogType.WHATSAPP
-            2 -> record.type == LogType.MESSENGER
-            3 -> record.type == LogType.SIGNAL
-            4 -> record.type == LogType.PHOTO
-            5 -> record.type == LogType.SMS
-            6 -> record.type == LogType.CALL
-            7 -> record.type == LogType.TEXT
+            1 -> record.type == LogType.TIKTOK
+            2 -> record.type == LogType.INSTAGRAM
+            3 -> record.type == LogType.WHATSAPP
+            4 -> record.type == LogType.LOCATION
+            5 -> record.type == LogType.EMAIL
+            6 -> record.type == LogType.APP_USAGE
+            7 -> record.type == LogType.SIGNAL
+            8 -> record.type == LogType.PHOTO
+            9 -> record.type == LogType.SMS
+            10 -> record.type == LogType.CALL
+            11 -> record.type == LogType.TEXT
             else -> true
         }
         val matchesSearch = record.contactName.contains(searchQuery, ignoreCase = true) ||
@@ -49,7 +53,7 @@ fun CommListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Communications & Media", fontWeight = FontWeight.Bold) },
+                title = { Text("SpyX Target Monitoring Feeds", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -57,7 +61,7 @@ fun CommListScreen(
                 },
                 actions = {
                     IconButton(onClick = onSyncAll) {
-                        Icon(Icons.Default.Sync, contentDescription = "Sync All")
+                        Icon(Icons.Default.Sync, contentDescription = "Cloud Sync All")
                     }
                 }
             )
@@ -73,7 +77,7 @@ fun CommListScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search messages, photos, chats...") },
+                placeholder = { Text("Search TikTok, Instagram, GPS, emails, chats...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -111,7 +115,7 @@ fun CommListScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.Inbox, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.outline)
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("No items found", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.outline)
+                        Text("No matching monitoring feeds found", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.outline)
                     }
                 }
             } else {
@@ -136,10 +140,10 @@ fun CommListScreen(
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
                                             color = when (record.type) {
-                                                LogType.WHATSAPP -> MaterialTheme.colorScheme.tertiaryContainer
-                                                LogType.MESSENGER -> MaterialTheme.colorScheme.primaryContainer
-                                                LogType.SIGNAL -> MaterialTheme.colorScheme.secondaryContainer
-                                                LogType.PHOTO -> MaterialTheme.colorScheme.errorContainer
+                                                LogType.TIKTOK -> MaterialTheme.colorScheme.primaryContainer
+                                                LogType.INSTAGRAM -> MaterialTheme.colorScheme.tertiaryContainer
+                                                LogType.LOCATION -> MaterialTheme.colorScheme.secondaryContainer
+                                                LogType.EMAIL -> MaterialTheme.colorScheme.errorContainer
                                                 else -> MaterialTheme.colorScheme.surfaceVariant
                                             }
                                         ) {
@@ -178,7 +182,7 @@ fun CommListScreen(
                                         ) {
                                             Icon(Icons.Default.Image, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                             Spacer(modifier = Modifier.width(8.dp))
-                                            Text(text = "Attachment: ${record.mediaUrl}", style = MaterialTheme.typography.labelMedium)
+                                            Text(text = "Target Media: ${record.mediaUrl}", style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
                                 }
@@ -194,10 +198,10 @@ fun CommListScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text(text = "Encrypted Payload (AES-256)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(text = "AES-256 Encrypted Vault", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     }
                                     Text(
-                                        text = if (record.remoteServerId != null) "Synced ID: ${record.remoteServerId.take(6)}..." else "Pending",
+                                        text = if (record.remoteServerId != null) "Cloud ID: ${record.remoteServerId.take(6)}..." else "Pending Sync",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

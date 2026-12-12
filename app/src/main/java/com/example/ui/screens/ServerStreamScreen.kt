@@ -35,7 +35,7 @@ fun ServerStreamScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Remote Server Live Stream", fontWeight = FontWeight.Bold)
+                        Text("SpyX C2 Live Stream", fontWeight = FontWeight.Bold)
                         Text(
                             text = "wss://commsync-gdr6.onrender.com/v1/ws",
                             style = MaterialTheme.typography.labelSmall,
@@ -83,7 +83,7 @@ fun ServerStreamScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (isConnected) "WebSocket Active (Polling 5s)" else "Stream Paused",
+                                text = if (isConnected) "C2 Link Active (Polling 5s)" else "C2 Stream Paused",
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -100,16 +100,16 @@ fun ServerStreamScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "Total Packets: ${packets.size}", style = MaterialTheme.typography.bodySmall)
-                        Text(text = "Stream Traffic: ${totalBytes} bytes", style = MaterialTheme.typography.bodySmall)
-                        Text(text = "Encryption: AES-256", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        Text(text = "Packets: ${packets.size}", style = MaterialTheme.typography.bodySmall)
+                        Text(text = "Traffic: ${totalBytes} bytes", style = MaterialTheme.typography.bodySmall)
+                        Text(text = "Vault: AES-256", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "Live Server Incoming Payload Feed",
+                text = "Live C2 Incoming Payload Feed",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -125,7 +125,7 @@ fun ServerStreamScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.CloudQueue, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.outline)
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("Waiting for incoming server packets...", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.outline)
+                        Text("Waiting for incoming C2 packets...", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.outline)
                     }
                 }
             } else {
@@ -200,7 +200,7 @@ fun ServerPacketCard(packet: ServerLogPacket) {
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
                     Text(
-                        text = "ENCRYPTED CIPHERTEXT (AES/GCM):",
+                        text = "AES-256 CIPHERTEXT PAYLOAD:",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -226,7 +226,7 @@ fun ServerPacketCard(packet: ServerLogPacket) {
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "DECRYPTED SERVER VIEW:",
+                text = "DECRYPTED C2 VIEW:",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary

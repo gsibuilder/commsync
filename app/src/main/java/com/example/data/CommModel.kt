@@ -3,7 +3,7 @@ package com.example.data
 import java.util.UUID
 
 enum class LogType {
-    SMS, CALL, TEXT, WHATSAPP, MESSENGER, SIGNAL, PHOTO
+    SMS, CALL, TEXT, WHATSAPP, MESSENGER, SIGNAL, PHOTO, TIKTOK, INSTAGRAM, EMAIL, LOCATION, APP_USAGE
 }
 
 enum class SyncStatus {
@@ -19,7 +19,7 @@ data class CommRecord(
     val content: String,
     val isEncrypted: Boolean = true,
     val encryptedPayload: String = "",
-    val syncStatus: SyncStatus = SyncStatus.PENDING,
+    val syncStatus: SyncStatus = SyncStatus.SYNCED,
     val remoteServerId: String? = null,
     val mediaUrl: String? = null
 )

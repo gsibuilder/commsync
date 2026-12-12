@@ -38,9 +38,10 @@ fun DashboardScreen(
     onNavigateToAdd: () -> Unit
 ) {
     val totalWhatsApp = records.count { it.type == LogType.WHATSAPP }
-    val totalMessenger = records.count { it.type == LogType.MESSENGER }
-    val totalSignal = records.count { it.type == LogType.SIGNAL }
-    val totalPhotos = records.count { it.type == LogType.PHOTO }
+    val totalTikTok = records.count { it.type == LogType.TIKTOK }
+    val totalInstagram = records.count { it.type == LogType.INSTAGRAM }
+    val totalLocation = records.count { it.type == LogType.LOCATION }
+    val totalEmail = records.count { it.type == LogType.EMAIL }
     val encryptedCount = records.count { it.isEncrypted }
 
     Scaffold(
@@ -55,7 +56,7 @@ fun DashboardScreen(
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("CommSync Dashboard", fontWeight = FontWeight.Bold)
+                        Text("SpyX Android Monitoring", fontWeight = FontWeight.Bold)
                     }
                 },
                 actions = {
@@ -76,7 +77,7 @@ fun DashboardScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (isConnected) "WebSocket Live" else "Offline",
+                                text = if (isConnected) "C2 Live" else "Offline",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -91,7 +92,7 @@ fun DashboardScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Communication Log")
+                Icon(Icons.Default.Add, contentDescription = "Add Intercept Log")
             }
         }
     ) { innerPadding ->
@@ -116,14 +117,14 @@ fun DashboardScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Remote Server Status",
+                                text = "Tactical C2 & Google Cloud Status",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             IconButton(onClick = onToggleConnection) {
                                 Icon(
                                     imageVector = if (isConnected) Icons.Default.Wifi else Icons.Default.WifiOff,
-                                    contentDescription = "Toggle Connection"
+                                    contentDescription = "Toggle C2 Connection"
                                 )
                             }
                         }
@@ -132,8 +133,8 @@ fun DashboardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            ServerMetricItem("Encrypted Sync", "$encryptedCount/${records.size}", Icons.Default.Lock)
-                            ServerMetricItem("Data Stream", "${totalBytes / 1024} KB", Icons.Default.CloudSync)
+                            ServerMetricItem("Vault Sync", "$encryptedCount/${records.size}", Icons.Default.Lock)
+                            ServerMetricItem("Telemetry", "${totalBytes / 1024} KB", Icons.Default.CloudSync)
                             ServerMetricItem("Protocol", "AES-256 GCM", Icons.Default.VpnKey)
                         }
                     }
@@ -152,7 +153,7 @@ fun DashboardScreen(
                     ) {
                         Icon(Icons.Default.Monitor, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Server Stream", maxLines = 1)
+                        Text("C2 Stream", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = onSyncAll,
@@ -161,7 +162,7 @@ fun DashboardScreen(
                     ) {
                         Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Sync Now", maxLines = 1)
+                        Text("Cloud Sync", maxLines = 1)
                     }
                 }
             }
@@ -172,16 +173,16 @@ fun DashboardScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        StatCard("TikTok", totalTikTok.toString(), Icons.Default.VideoLibrary, Modifier.weight(1f))
+                        StatCard("Instagram", totalInstagram.toString(), Icons.Default.PhotoCamera, Modifier.weight(1f))
                         StatCard("WhatsApp", totalWhatsApp.toString(), Icons.Default.Message, Modifier.weight(1f))
-                        StatCard("Messenger", totalMessenger.toString(), Icons.Default.Forum, Modifier.weight(1f))
-                        StatCard("Signal", totalSignal.toString(), Icons.Default.Security, Modifier.weight(1f))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        StatCard("Photos", totalPhotos.toString(), Icons.Default.Image, Modifier.weight(1f))
-                        StatCard("SMS / Calls", "${records.count { it.type == LogType.SMS || it.type == LogType.CALL }}", Icons.Default.Phone, Modifier.weight(1f))
+                        StatCard("GPS/Loc", totalLocation.toString(), Icons.Default.LocationOn, Modifier.weight(1f))
+                        StatCard("Emails", totalEmail.toString(), Icons.Default.Email, Modifier.weight(1f))
                         StatCard("Total", records.size.toString(), Icons.Default.Storage, Modifier.weight(1f))
                     }
                 }
@@ -203,7 +204,7 @@ fun DashboardScreen(
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "AI Comm & Media Insights",
+                                    text = "SpyX AI Monitoring Analysis",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
@@ -213,7 +214,7 @@ fun DashboardScreen(
                                 if (isAiLoading) {
                                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                                 } else {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Refresh Insights")
+                                    Icon(Icons.Default.Refresh, contentDescription = "Refresh Intel")
                                 }
                             }
                         }
@@ -234,7 +235,7 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Recent Encrypted Logs & Media",
+                        text = "Recent Target Intercepts & GPS",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -244,7 +245,7 @@ fun DashboardScreen(
                 }
             }
 
-            items(records.take(4)) { record ->
+            items(records.take(5)) { record ->
                 CommRecordCard(record)
             }
 
@@ -294,6 +295,11 @@ fun CommRecordCard(record: CommRecord) {
         LogType.MESSENGER -> Icons.Default.Forum
         LogType.SIGNAL -> Icons.Default.Security
         LogType.PHOTO -> Icons.Default.Image
+        LogType.TIKTOK -> Icons.Default.VideoLibrary
+        LogType.INSTAGRAM -> Icons.Default.PhotoCamera
+        LogType.EMAIL -> Icons.Default.Email
+        LogType.LOCATION -> Icons.Default.LocationOn
+        LogType.APP_USAGE -> Icons.Default.Apps
     }
 
     Card(
@@ -335,7 +341,7 @@ fun CommRecordCard(record: CommRecord) {
 
                 if (record.type == LogType.PHOTO && !record.mediaUrl.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(text = "📸 [Photo: ${record.mediaUrl}]", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(text = "📸 [Target Media: ${record.mediaUrl}]", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -346,7 +352,7 @@ fun CommRecordCard(record: CommRecord) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = "AES-256 Encrypted", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(text = "AES-256 Vault", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                     Surface(
                         shape = RoundedCornerShape(4.dp),

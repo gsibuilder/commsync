@@ -19,7 +19,7 @@ fun AddLogScreen(
     onAddRecord: (LogType, String, String, String) -> Unit,
     onBack: () -> Unit
 ) {
-    var selectedType by remember { mutableStateOf(LogType.WHATSAPP) }
+    var selectedType by remember { mutableStateOf(LogType.TIKTOK) }
     var contactName by remember { mutableStateOf("") }
     var phoneNumber by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
@@ -28,7 +28,7 @@ fun AddLogScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Add Communication / Media Log", fontWeight = FontWeight.Bold) },
+                title = { Text("Inject Target Monitoring Feed", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -46,7 +46,7 @@ fun AddLogScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Select Type (WhatsApp, Signal, Messenger, Photo, SMS, Call)",
+                text = "Select Monitoring Module",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -57,21 +57,21 @@ fun AddLogScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
+                        selected = selectedType == LogType.TIKTOK,
+                        onClick = { selectedType = LogType.TIKTOK },
+                        label = { Text("TikTok") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = selectedType == LogType.INSTAGRAM,
+                        onClick = { selectedType = LogType.INSTAGRAM },
+                        label = { Text("Instagram") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
                         selected = selectedType == LogType.WHATSAPP,
                         onClick = { selectedType = LogType.WHATSAPP },
                         label = { Text("WhatsApp") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        selected = selectedType == LogType.MESSENGER,
-                        onClick = { selectedType = LogType.MESSENGER },
-                        label = { Text("Messenger") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        selected = selectedType == LogType.SIGNAL,
-                        onClick = { selectedType = LogType.SIGNAL },
-                        label = { Text("Signal") },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -80,11 +80,28 @@ fun AddLogScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
-                        selected = selectedType == LogType.PHOTO,
-                        onClick = { selectedType = LogType.PHOTO },
-                        label = { Text("Photo") },
+                        selected = selectedType == LogType.LOCATION,
+                        onClick = { selectedType = LogType.LOCATION },
+                        label = { Text("GPS / Loc") },
                         modifier = Modifier.weight(1f)
                     )
+                    FilterChip(
+                        selected = selectedType == LogType.EMAIL,
+                        onClick = { selectedType = LogType.EMAIL },
+                        label = { Text("Email") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = selectedType == LogType.APP_USAGE,
+                        onClick = { selectedType = LogType.APP_USAGE },
+                        label = { Text("Apps") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FilterChip(
                         selected = selectedType == LogType.SMS,
                         onClick = { selectedType = LogType.SMS },
@@ -98,9 +115,9 @@ fun AddLogScreen(
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
-                        selected = selectedType == LogType.TEXT,
-                        onClick = { selectedType = LogType.TEXT },
-                        label = { Text("Text") },
+                        selected = selectedType == LogType.PHOTO,
+                        onClick = { selectedType = LogType.PHOTO },
+                        label = { Text("Photo") },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -109,7 +126,7 @@ fun AddLogScreen(
             OutlinedTextField(
                 value = contactName,
                 onValueChange = { contactName = it },
-                label = { Text("Contact Name / Group") },
+                label = { Text("Target / Handle / Location Name") },
                 leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -118,7 +135,7 @@ fun AddLogScreen(
             OutlinedTextField(
                 value = phoneNumber,
                 onValueChange = { phoneNumber = it },
-                label = { Text("Phone Number / Handle / Media URI") },
+                label = { Text("Identifier / Coordinates / Email") },
                 leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -127,37 +144,26 @@ fun AddLogScreen(
             OutlinedTextField(
                 value = content,
                 onValueChange = { content = it },
-                label = { Text(if (selectedType == LogType.PHOTO) "Photo Caption / Description" else "Message / Log Content") },
-                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                label = { Text("Monitoring Content / Details / Activity") },
+                leadingIcon = { Icon(Icons.Default.Message, contentDescription = null) },
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 4
             )
-
-            Spacer(modifier = Modifier.height(24.dp))
 
             Button(
                 onClick = {
                     if (contactName.isNotBlank() && content.isNotBlank()) {
-                        onAddRecord(
-                            selectedType,
-                            contactName,
-                            phoneNumber.ifBlank { "+1 (555) 000-0000" },
-                            content
-                        )
+                        onAddRecord(selectedType, contactName, phoneNumber.ifBlank { "Target-01" }, content)
                         onBack()
                     }
                 },
-                enabled = contactName.isNotBlank() && content.isNotBlank(),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Default.Lock, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Encrypt & Sync to Server", fontWeight = FontWeight.Bold)
+                Text("Encrypt & Sync to Google Cloud / C2")
             }
         }
     }
