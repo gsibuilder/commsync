@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 import time
 
-app = FastAPI(title="CommSync Backend Server", version="1.2.0")
+app = FastAPI(title="CommSync Backend Server", version="1.2.1")
 
 # In-memory storage for synced packets
 stored_packets: List[dict] = []
@@ -43,7 +43,7 @@ async def receive_sync_packet(packet: SyncPacketModel):
     if len(stored_packets) > 500:
         stored_packets.pop()
 
-    # Broadcast to active WebSockets (dashboards)
+    # Broadcast to active WebSockets (dashboards and phone clients)
     for ws in active_websockets:
         try:
             await ws.send_json(packet_data)
@@ -74,18 +74,16 @@ async def websocket_endpoint(websocket: WebSocket):
         await websocket.send_json({"type": "INIT", "packets": stored_packets})
         while True:
             data = await websocket.receive_text()
-            # If dashboard requested a remote pull, broadcast to all clients
-            if "REQUEST_SYNC" in data or "action" in data:
-                for ws in active_websockets:
-                    if ws != websocket:
-                        try:
-                            await ws.send_text(data)
-                        except Exception:
-                            pass
-            else:
-                await websocket.send_text(f"ACK: {data}")
+            # Broadcast sync requests or messages to all connected peers
+            for ws in active_websockets:
+                if ws != websocket:
+                    try:
+                        await ws.send_text(data)
+                    except Exception:
+                        pass
     except WebSocketDisconnect:
-        active_websockets.remove(websocket)
+        if websocket in active_websockets:
+            active_websockets.remove(websocket)
 
 @app.get("/", response_class=HTMLResponse)
 async def admin_dashboard():
@@ -173,7 +171,7 @@ async def admin_dashboard():
             </div>
             <div class="card">
                 <h3>WebSocket Connection</h3>
-                <div class="value" id="wsStatus" style="color: var(--accent-green);">Live Active</div>
+                <div class="value" id="wsStatus" style="color: var(--accent-amber);">Connecting...</div>
             </div>
         </div>
 
@@ -199,6 +197,7 @@ async def admin_dashboard():
         <script>
             let allPackets = [];
             let currentTab = 'ALL';
+            let globalWs = null;
 
             async function fetchPackets() {
                 try {
@@ -225,11 +224,11 @@ async def admin_dashboard():
             }
 
             function requestSyncFromPhone() {
-                if (ws && ws.readyState === WebSocket.OPEN) {
-                    ws.send(JSON.stringify({ action: "REQUEST_SYNC", timestamp: Date.now() }));
+                if (globalWs && globalWs.readyState === WebSocket.OPEN) {
+                    globalWs.send(JSON.stringify({ action: "REQUEST_SYNC", timestamp: Date.now() }));
                     alert("📥 Remote pull command sent to phone! Device will immediately sync fresh logs and media.");
                 } else {
-                    alert("⚠️ WebSocket is not connected to the phone.");
+                    alert("⚠️ WebSocket is connecting or sleeping (Render free tier spin-up). Please wait 10-30 seconds for the server to wake up and try again.");
                 }
             }
 
@@ -285,37 +284,51 @@ async def admin_dashboard():
                 }).join('');
             }
 
-            // WebSocket connection for real-time live updates and remote pull commands
-            const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const ws = new WebSocket(`${wsProtocol}//${window.location.host}/v1/ws`);
+            // Robust WebSocket connection with auto-reconnection for Render free tier sleep/spin-up
+            function initWebSocket() {
+                const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                globalWs = new WebSocket(`${wsProtocol}//${window.location.host}/v1/ws`);
 
-            ws.onmessage = (event) => {
-                try {
-                    const data = JSON.parse(event.data);
-                    if (data.type === 'INIT') {
-                        allPackets = data.packets;
-                        document.getElementById('packetCount').innerText = allPackets.length;
-                        renderFeed();
-                    } else if (data.type === 'CLEAR') {
-                        allPackets = [];
-                        document.getElementById('packetCount').innerText = 0;
-                        renderFeed();
-                    } else if (data.packetId) {
-                        allPackets.unshift(data);
-                        document.getElementById('packetCount').innerText = allPackets.length;
-                        renderFeed();
+                globalWs.onopen = () => {
+                    document.getElementById('wsStatus').innerText = 'Live Active';
+                    document.getElementById('wsStatus').style.color = 'var(--accent-green)';
+                };
+
+                globalWs.onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        if (data.type === 'INIT') {
+                            allPackets = data.packets;
+                            document.getElementById('packetCount').innerText = allPackets.length;
+                            renderFeed();
+                        } else if (data.type === 'CLEAR') {
+                            allPackets = [];
+                            document.getElementById('packetCount').innerText = 0;
+                            renderFeed();
+                        } else if (data.packetId) {
+                            allPackets.unshift(data);
+                            document.getElementById('packetCount').innerText = allPackets.length;
+                            renderFeed();
+                        }
+                    } catch (e) {
+                        console.log("WS Message:", event.data);
                     }
-                } catch (e) {
-                    console.log("WS Message:", event.data);
-                }
-            };
+                };
 
-            ws.onclose = () => {
-                document.getElementById('wsStatus').innerText = 'Disconnected';
-                document.getElementById('wsStatus').style.color = 'var(--accent-rose)';
-            };
+                globalWs.onclose = () => {
+                    document.getElementById('wsStatus').innerText = 'Connecting...';
+                    document.getElementById('wsStatus').style.color = 'var(--accent-amber)';
+                    setTimeout(initWebSocket, 3000); // Auto-reconnect every 3 seconds
+                };
 
+                globalWs.onerror = () => {
+                    try { globalWs.close(); } catch(e) {}
+                };
+            }
+
+            initWebSocket();
             fetchPackets();
+            setInterval(fetchPackets, 10000); // Poll backup every 10s
         </script>
     </body>
     </html>
