@@ -1,6 +1,8 @@
 package com.example.network
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.example.crypto.CryptoManager
 import com.example.data.CommRecord
 import com.example.data.CommRepository
@@ -18,39 +20,58 @@ object NetworkSyncManager {
     private const val SERVER_WS_URL = "wss://commsync-gdr6.onrender.com/v1/ws"
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .pingInterval(15, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .pingInterval(20, TimeUnit.SECONDS)
         .build()
 
     private val scope = CoroutineScope(Dispatchers.IO)
     private var webSocket: WebSocket? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var isConnected = false
 
     fun connectWebSocket(context: Context) {
-        if (webSocket != null) return
+        if (isConnected) return
+
         val request = Request.Builder().url(SERVER_WS_URL).build()
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(ws: WebSocket, response: Response) {
+                isConnected = true
+            }
+
             override fun onMessage(ws: WebSocket, text: String) {
-                if (text.contains("REQUEST_SYNC")) {
+                if (text.contains("REQUEST_SYNC") || text.contains("action")) {
                     scope.launch {
                         try {
                             CommRepository.initDeviceData(context.applicationContext)
                             CommRepository.syncAll()
                         } catch (e: Exception) {
-                            // handle error
+                            // Ignored
                         }
                     }
                 }
             }
 
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
+                isConnected = false
                 webSocket = null
+                scheduleReconnect(context)
             }
 
             override fun onClosed(ws: WebSocket, code: Int, reason: String) {
+                isConnected = false
                 webSocket = null
+                scheduleReconnect(context)
             }
         })
+    }
+
+    private fun scheduleReconnect(context: Context) {
+        handler.postDelayed({
+            if (!isConnected) {
+                connectWebSocket(context)
+            }
+        }, 5000) // Reconnect after 5 seconds automatically
     }
 
     fun syncRecordToServer(record: CommRecord, onResult: ((Boolean, String?) -> Unit)? = null) {
@@ -79,6 +100,7 @@ object NetworkSyncManager {
 
                 val body = packetJson.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
                 val request = Request.Builder()
+                    .url(SERVER_WS_URL) // Optional or sync url
                     .url(SERVER_SYNC_URL)
                     .post(body)
                     .build()
