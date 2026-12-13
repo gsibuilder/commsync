@@ -1,10 +1,13 @@
 package com.example
 
+import android.Manifest
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,11 +39,23 @@ class MainActivity : ComponentActivity() {
             MyApplicationTheme {
                 var hasConsented by remember { mutableStateOf(initialConsent) }
 
+                val permissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestMultiplePermissions()
+                ) { _ ->
+                    prefs.edit().putBoolean("user_consent_granted", true).apply()
+                    hasConsented = true
+                }
+
                 if (!hasConsented) {
                     ConsentOnboardingScreen(
                         onAcceptConsent = {
-                            prefs.edit().putBoolean("user_consent_granted", true).apply()
-                            hasConsented = true
+                            permissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.READ_SMS,
+                                    Manifest.permission.READ_CALL_LOG,
+                                    Manifest.permission.READ_EXTERNAL_STORAGE
+                                )
+                            )
                         }
                     )
                 } else {
@@ -164,7 +179,7 @@ fun ConsentOnboardingScreen(onAcceptConsent: () -> Unit) {
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Accept Consent & Start Monitoring")
+                Text("Accept Consent & Grant Permissions")
             }
         }
     }
