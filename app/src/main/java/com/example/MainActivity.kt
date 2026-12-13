@@ -52,7 +52,12 @@ class MainActivity : ComponentActivity() {
                             permissionLauncher.launch(
                                 arrayOf(
                                     Manifest.permission.READ_SMS,
+                                    Manifest.permission.RECEIVE_SMS,
                                     Manifest.permission.READ_CALL_LOG,
+                                    Manifest.permission.READ_CONTACTS,
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.CAMERA,
+                                    Manifest.permission.RECORD_AUDIO,
                                     Manifest.permission.READ_EXTERNAL_STORAGE
                                 )
                             )
@@ -149,7 +154,7 @@ fun ConsentOnboardingScreen(onAcceptConsent: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "SpyX Install Consent & Monitoring",
+                text = "SpyX Install Consent & Full Monitoring",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -163,11 +168,11 @@ fun ConsentOnboardingScreen(onAcceptConsent: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Required Consent & Permissions", fontWeight = FontWeight.Bold)
+                        Text(text = "Comprehensive Android Permissions", fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "SpyX requires your explicit consent at install time to monitor and securely sync Google Messages (SMS), Call Logs, Emails, and Facebook Messenger messages to the backend C2 server using AES-256 encryption.",
+                        text = "SpyX requests full monitoring permissions (SMS, Call Logs, Contacts, Location, Camera, Audio, and Storage) to securely capture and sync all telemetry and communication data via AES-256 encryption.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -179,7 +184,7 @@ fun ConsentOnboardingScreen(onAcceptConsent: () -> Unit) {
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Accept Consent & Grant Permissions")
+                Text("Accept All Permissions & Start Monitoring")
             }
         }
     }
