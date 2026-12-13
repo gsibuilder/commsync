@@ -19,7 +19,7 @@ object CommRepository {
         val fetchedRecords = mutableListOf<CommRecord>()
 
         try {
-            // Pull real device SMS / Google Messages
+            // Pull real Google Messages / SMS
             val smsCursor = context.contentResolver.query(
                 Telephony.Sms.CONTENT_URI,
                 arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
@@ -37,7 +37,7 @@ object CommRepository {
                     fetchedRecords.add(
                         CommRecord(
                             type = LogType.SMS,
-                            contactName = address,
+                            contactName = "Google Message / SMS: $address",
                             phoneNumber = address,
                             timestamp = date,
                             content = body,
@@ -82,7 +82,7 @@ object CommRepository {
                             contactName = name,
                             phoneNumber = number,
                             timestamp = date,
-                            content = "$typeStr. Duration: ${duration}s.",
+                            content = "Call Log ($typeStr). Duration: ${duration}s.",
                             syncStatus = SyncStatus.SYNCED
                         )
                     )

