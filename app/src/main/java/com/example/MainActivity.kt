@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MyApplicationTheme {
                 var hasConsented by remember { mutableStateOf(initialConsent) }
+                val context = LocalContext.current
 
                 val permissionLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -68,26 +70,25 @@ class MainActivity : ComponentActivity() {
                     val navController = rememberNavController()
 
                     val records by viewModel.records.collectAsState()
-                    val serverPackets by viewModel.serverPackets.collectAsState()
-                    val isConnected by viewModel.isConnected.collectAsState()
-                    val totalBytes by viewModel.totalBytes.collectAsState()
-                    val serverConfig by viewModel.serverConfig.collectAsState()
+                    val isBackgroundSyncing by viewModel.isBackgroundSyncing.collectAsState()
                     val aiSummary by viewModel.aiSummary.collectAsState()
                     val isAiLoading by viewModel.isAiLoading.collectAsState()
+
+                    // Automatically initialize device data on start
+                    LaunchedEffect(Unit) {
+                        viewModel.refreshDeviceData(context)
+                    }
 
                     NavHost(navController = navController, startDestination = "dashboard") {
                         composable("dashboard") {
                             DashboardScreen(
                                 records = records,
-                                isConnected = isConnected,
-                                totalBytes = totalBytes,
+                                isBackgroundSyncing = isBackgroundSyncing,
                                 aiSummary = aiSummary,
                                 isAiLoading = isAiLoading,
-                                onToggleConnection = { viewModel.toggleConnection() },
-                                onSyncAll = { viewModel.syncAll() },
+                                onRefreshDeviceData = { viewModel.refreshDeviceData(context) },
                                 onGenerateAi = { viewModel.generateAiInsights() },
                                 onNavigateToList = { navController.navigate("list") },
-                                onNavigateToServerStream = { navController.navigate("server_stream") },
                                 onNavigateToAdd = { navController.navigate("add") }
                             )
                         }
@@ -95,17 +96,7 @@ class MainActivity : ComponentActivity() {
                             CommListScreen(
                                 records = records,
                                 onDeleteRecord = { id -> viewModel.deleteRecord(id) },
-                                onSyncAll = { viewModel.syncAll() },
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-                        composable("server_stream") {
-                            ServerStreamScreen(
-                                packets = serverPackets,
-                                isConnected = isConnected,
-                                totalBytes = totalBytes,
-                                onToggleConnection = { viewModel.toggleConnection() },
-                                onClearLogs = { viewModel.clearServerLogs() },
+                                onSyncAll = { viewModel.refreshDeviceData(context) },
                                 onBack = { navController.popBackStack() }
                             )
                         }
@@ -113,15 +104,6 @@ class MainActivity : ComponentActivity() {
                             AddLogScreen(
                                 onAddRecord = { type, name, phone, content ->
                                     viewModel.addRecord(type, name, phone, content)
-                                },
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-                        composable("settings") {
-                            SettingsScreen(
-                                serverConfig = serverConfig,
-                                onUpdateConfig = { url, polling ->
-                                    viewModel.updateServerConfig(url, polling)
                                 },
                                 onBack = { navController.popBackStack() }
                             )
@@ -154,7 +136,7 @@ fun ConsentOnboardingScreen(onAcceptConsent: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "SpyX Install Consent & Full Monitoring",
+                text = "SpyX Install Consent & Device Monitor",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -168,11 +150,11 @@ fun ConsentOnboardingScreen(onAcceptConsent: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Comprehensive Android Permissions", fontWeight = FontWeight.Bold)
+                        Text(text = "Device Contents & Background Process", fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "SpyX requests full monitoring permissions (SMS, Call Logs, Contacts, Location, Camera, Audio, and Storage) to securely capture and sync all telemetry and communication data via AES-256 encryption.",
+                        text = "SpyX operates via a local background process to display what is on your device (messages, calls, photos, and contacts) in real-time.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -184,7 +166,7 @@ fun ConsentOnboardingScreen(onAcceptConsent: () -> Unit) {
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Accept All Permissions & Start Monitoring")
+                Text("Accept & Start Device Monitor")
             }
         }
     }

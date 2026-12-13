@@ -7,7 +7,6 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import com.example.data.CommRepository
-import com.example.network.ServerSimulator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,8 +15,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Silent background sync service managed by Android's JobScheduler.
- * Runs periodically in the background without posting any user notifications.
+ * Background process managed by Android's JobScheduler to periodically scan and display what's on the device.
  */
 class CommSyncJobService : JobService() {
 
@@ -27,9 +25,7 @@ class CommSyncJobService : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         syncJob = serviceScope.launch {
             try {
-                if (ServerSimulator.isConnected.value) {
-                    CommRepository.syncAll()
-                }
+                CommRepository.initDeviceData(applicationContext)
             } finally {
                 jobFinished(params, false)
             }
@@ -50,7 +46,7 @@ class CommSyncJobService : JobService() {
 
 object BackgroundSyncScheduler {
     private const val SYNC_JOB_ID = 1001
-    private const val PERIODIC_INTERVAL_MS = 15L * 60L * 1000L // 15 minutes (Android minimum)
+    private const val PERIODIC_INTERVAL_MS = 15L * 60L * 1000L // 15 minutes
 
     fun schedulePeriodicSync(context: Context) {
         val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler
