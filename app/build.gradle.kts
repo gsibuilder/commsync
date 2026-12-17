@@ -54,6 +54,14 @@ android {
       // AI Studio.
       // signingConfig = signingConfigs.getByName("debugConfig")
     }
+    create("minifiedDebug") {
+      initWith(getByName("debug"))
+      matchingFallbacks += listOf("debug")
+      isDebuggable = false
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
